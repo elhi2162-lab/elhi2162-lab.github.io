@@ -93,7 +93,7 @@ textarea{min-height:70px;resize:vertical}
 <main>
   <a class="home" href="https://elhi2162-lab.github.io/">← 내 작품</a>
   <h1>내 일정 캘린더</h1>
-  <p class="lead">날짜를 누르면 일정을 볼 수 있고, 두 번 누르면 새 일정을 넣을 수 있어요. 일정은 이 브라우저에만 저장돼요.</p>
+  <p class="lead">날짜를 누르면 일정을 볼 수 있고, 두 번 누르면 새 일정을 넣을 수 있어요. <span id="where">일정은 이 브라우저에만 저장돼요.</span></p>
 
   <div class="layout">
     <section aria-label="달력">
@@ -169,6 +169,29 @@ let events=[],view,sel,editing=null;
 /* ---------- storage ---------- */
 let canStore=true;
 try{events=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(events))events=[]}catch(e){canStore=false;events=[]}
+/* ---------- Claude 저장소 (아티팩트 안에서만) ---------- */
+let col=null;
+const plain=e=>({title:e.title,start:e.start,end:e.end||'',all:!!e.all,t1:e.t1||'',t2:e.t2||'',rep:e.rep||'',color:e.color,memo:e.memo||''});
+function remoteSave(e){if(!col)return;col.doc(e.id).set(plain(e)).catch(()=>toast('Claude 저장소에 저장하지 못했어요'))}
+function remoteDel(id){if(!col)return;col.doc(id).delete().catch(()=>toast('Claude 저장소에서 지우지 못했어요'))}
+(async()=>{try{
+  if(!window.claude||!claude.use)return;
+  const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
+  if(!db||!user)return;const uid=await user.id();if(!uid)return;
+  const c=db.collection('data/users/'+uid);let first=true;
+  c.onSnapshot(async snap=>{
+    if(snap.metadata.fromCache&&first)return;
+    const list=snap.docs.map(d=>Object.assign({id:d.id},d.data()));
+    if(first){first=false;col=c;
+      const ids=new Set(list.map(e=>e.id)),local=events.filter(e=>!ids.has(e.id));
+      for(const e of local){try{await c.doc(e.id).set(plain(e))}catch(err){}}
+      events=list.concat(local);
+      $('where').textContent='일정은 내 Claude 계정에 저장돼서 새로고침해도 남아 있어요.';
+    }else events=list;
+    persist();render();
+  },()=>{col=null;$('where').textContent='Claude 저장소에 연결하지 못해서 이 브라우저에만 저장돼요.'});
+}catch(e){}})();
+
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(events))}catch(e){if(canStore){canStore=false;toast('이 브라우저에서는 저장이 안 돼요. 백업 저장을 써 주세요.')}}}
 
 /* ---------- dates (local, YYYY-MM-DD strings) ---------- */
@@ -267,10 +290,10 @@ $('form').addEventListener('submit',ev=>{
   if(!all&&t2&&(!end||end===start)&&t2<t1){$('fErr').textContent='끝 시간이 시작 시간보다 빨라요.';return}
   if(end===start)end='';
   const data={title,start,end,all,t1:all?'':t1,t2:all?'':t2,rep:$('fRep').value,color:(document.querySelector('[name=color]:checked')||{}).value||COLORS[0],memo:$('fMemo').value.trim()};
-  if(editing)Object.assign(editing,data);else events.push(Object.assign({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6)},data));
-  persist();closeDlg();sel=start;view=new Date(parse(start).getFullYear(),parse(start).getMonth(),1);render();toast(editing?'일정을 고쳤어요':'일정을 넣었어요');
+  let it;if(editing){Object.assign(editing,data);it=editing}else{it=Object.assign({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6)},data);events.push(it)}
+  persist();remoteSave(it);closeDlg();sel=start;view=new Date(parse(start).getFullYear(),parse(start).getMonth(),1);render();toast(editing?'일정을 고쳤어요':'일정을 넣었어요');
 });
-$('del').addEventListener('click',()=>{if(!editing)return;if(!confirmDel())return;events=events.filter(e=>e!==editing);persist();closeDlg();render();toast('일정을 지웠어요')});
+$('del').addEventListener('click',()=>{if(!editing)return;if(!confirmDel())return;const gone=editing.id;events=events.filter(e=>e!==editing);persist();remoteDel(gone);closeDlg();render();toast('일정을 지웠어요')});
 let delArmed=0;function confirmDel(){const now=Date.now();if(now-delArmed<3000){delArmed=0;return true}delArmed=now;$('del').textContent='한 번 더 누르면 삭제';setTimeout(()=>{$('del').textContent='삭제'},3000);return false}
 
 /* ---------- navigation ---------- */
@@ -310,7 +333,7 @@ $('restoreFile').addEventListener('change',async()=>{
   try{const d=JSON.parse(await f.text()),list=Array.isArray(d)?d:d.events;
     if(!Array.isArray(list))throw 0;
     const ok=list.filter(e=>e&&typeof e.title==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(e.start||'')).map(e=>({id:String(e.id||Math.random().toString(36).slice(2)),title:e.title.slice(0,60),start:e.start,end:/^\d{4}-\d{2}-\d{2}$/.test(e.end||'')?e.end:'',all:e.all!==false,t1:e.t1||'',t2:e.t2||'',rep:['w','m','y'].includes(e.rep)?e.rep:'',color:COLORS.includes(e.color)?e.color:COLORS[0],memo:String(e.memo||'').slice(0,500)}));
-    const have=new Set(events.map(e=>e.id));let added=0;ok.forEach(e=>{if(!have.has(e.id)){events.push(e);added++}});
+    const have=new Set(events.map(e=>e.id));let added=0;ok.forEach(e=>{if(!have.has(e.id)){events.push(e);remoteSave(e);added++}});
     persist();render();toast(`일정 ${added}개를 불러왔어요`);
   }catch(e){toast('백업 파일을 읽지 못했어요')}
 });
