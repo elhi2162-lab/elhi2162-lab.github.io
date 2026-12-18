@@ -35,6 +35,12 @@ h1{font:400 clamp(40px,8vw,64px)/1 "Do Hyeon",sans-serif;margin:0 0 8px}
 .photo .big{width:38%;aspect-ratio:4/3}
 .photo .small{width:20%;aspect-ratio:4/3;border-width:3px}
 .photo em{font:400 34px/1 "Do Hyeon",sans-serif;color:#1f3d36;font-style:normal}
+/* 캘린더 썸네일 */
+.thumb.cal{background:#e6ecdf}
+.mini{width:62%;background:#fff;border-radius:10px;padding:10px;display:grid;grid-template-columns:repeat(7,1fr);gap:5px;box-shadow:0 6px 14px rgba(0,0,0,.18)}
+.mini b{grid-column:1/-1;height:12px;border-radius:4px;background:#1f3d36}
+.mini i{aspect-ratio:1;border-radius:4px;background:#e4e9e2}
+.mini i.r{background:#ff8a7a}.mini i.y{background:#f2c14e}.mini i.b{background:#8ab8ff}.mini i.t{background:#1f3d36}
 footer{max-width:1080px;margin:0 auto;padding:0 20px 32px;color:var(--soft);font-size:13px}
 @media (prefers-reduced-motion:reduce){.card{transition:none}.card:hover{transform:none}}
 </style>
@@ -61,6 +67,16 @@ footer{max-width:1080px;margin:0 auto;padding:0 20px 32px;color:var(--soft);font
           <h2>사진 변환·압축기</h2>
           <p>사진 용량 줄이기, 크기 바꾸기, HEIC를 JPG로 바꾸기를 브라우저 안에서 해요. 사진은 내 기기 밖으로 나가지 않아요.</p>
           <div class="tags"><span>도구</span><span>Canvas</span><span>HEIC</span></div>
+        </div>
+      </a>
+    </li>
+    <li>
+      <a class="card" href="calendar/">
+        <div class="thumb cal" aria-hidden="true"><div class="mini"><b></b><i></i><i></i><i class="r"></i><i></i><i></i><i></i><i></i><i></i><i class="y"></i><i></i><i></i><i class="t"></i><i></i><i></i><i></i><i></i><i class="b"></i><i></i><i></i><i></i><i></i></div></div>
+        <div class="body">
+          <h2>내 일정 캘린더</h2>
+          <p>일정을 넣고 달력으로 보는 캘린더예요. 반복 일정, D-day, 구글·아이폰 캘린더로 내보내기를 할 수 있어요.</p>
+          <div class="tags"><span>도구</span><span>localStorage</span><span>.ics</span></div>
         </div>
       </a>
     </li>
