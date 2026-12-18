@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>내 일정 캘린더</title>
+<meta name="claude:search" content="일정을 직접 넣고 월별 달력으로 보는 캘린더. 날짜를 눌러 일정을 추가하고 반복 일정과 다가오는 일정의 D-day를 볼 수 있으며 .ics 파일로 내보낼 수 있다. 일정 관리, 다이어리, 플래너.">
 <meta name="description" content="일정을 직접 넣고 달력으로 보는 캘린더. 일정은 내 브라우저에만 저장돼요.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
@@ -90,7 +91,7 @@ textarea{min-height:70px;resize:vertical}
 </head>
 <body>
 <main>
-  <a class="home" href="../">← 내 작품</a>
+  <a class="home" href="https://elhi2162-lab.github.io/">← 내 작품</a>
   <h1>내 일정 캘린더</h1>
   <p class="lead">날짜를 누르면 일정을 볼 수 있고, 두 번 누르면 새 일정을 넣을 수 있어요. 일정은 이 브라우저에만 저장돼요.</p>
 
@@ -285,7 +286,10 @@ $('today').addEventListener('click',()=>{sel=todayStr();const d=new Date();view=
 $('add').addEventListener('click',()=>openDlg(null,sel));$('addDay').addEventListener('click',()=>openDlg(null,sel));
 
 /* ---------- export / backup ---------- */
-function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+let dlNS=null;try{window.claude?.use?.('downloads').then(n=>{dlNS=n},()=>{})}catch(e){}
+async function download(name,text,type){
+  if(dlNS){try{await dlNS.save({filename:name,data:text});return true}catch(e){toast(e&&e.code==='declined'?'저장을 취소했어요':'이 화면에서는 파일 저장이 안 돼요');return false}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);return true}
 const esc=s=>String(s).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n');
 $('ics').addEventListener('click',()=>{
   if(!events.length){toast('내보낼 일정이 없어요');return}
@@ -297,9 +301,9 @@ $('ics').addEventListener('click',()=>{
     else{const t1=e.t1.replace(':','')+'00',t2=(e.t2||e.t1).replace(':','')+'00';L.push(`DTSTART;TZID=Asia/Seoul:${s}T${t1}`,`DTEND;TZID=Asia/Seoul:${en.replace(/-/g,'')}T${t2}`)}
     if(e.rep)L.push('RRULE:FREQ='+{w:'WEEKLY',m:'MONTHLY',y:'YEARLY'}[e.rep]);
     if(e.memo)L.push(`DESCRIPTION:${esc(e.memo)}`);L.push('END:VEVENT')}
-  L.push('END:VCALENDAR');download('내일정.ics',L.join('\r\n'),'text/calendar');toast('.ics 파일을 저장했어요');
+  L.push('END:VCALENDAR');download('내일정.ics',L.join('\r\n'),'text/calendar').then(ok=>ok&&toast('.ics 파일을 저장했어요'));
 });
-$('backup').addEventListener('click',()=>{download(`캘린더백업-${todayStr()}.json`,JSON.stringify({v:1,events},null,1),'application/json');toast('백업 파일을 저장했어요')});
+$('backup').addEventListener('click',()=>{download(`캘린더백업-${todayStr()}.json`,JSON.stringify({v:1,events},null,1),'application/json').then(ok=>ok&&toast('백업 파일을 저장했어요'))});
 $('restore').addEventListener('click',()=>$('restoreFile').click());
 $('restoreFile').addEventListener('change',async()=>{
   const f=$('restoreFile').files[0];$('restoreFile').value='';if(!f)return;
